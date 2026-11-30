@@ -1,0 +1,17 @@
+{
+  "candlelit.midnightconfig.title": "Candlelit Config",
+  "candlelit.midnightconfig.enabled": "Enabled",
+  "candlelit.midnightconfig.enabled.tooltip": "Enable lighting-based tinting.",
+  "candlelit.midnightconfig.minBrightness": "Minimum brightness",
+  "candlelit.midnightconfig.minBrightness.tooltip": "Lower bound of how dark an interface can get.",
+  "candlelit.midnightconfig.tintStrength": "Tint strength",
+  "candlelit.midnightconfig.tintStrength.tooltip": "Blend between white and the sampled lighting color.",
+  "candlelit.midnightconfig.enableOverlay": "Tint HUD",
+  "candlelit.midnightconfig.enableOverlay.tooltip": "Tint the in-game HUD and overlays, excluding crosshair, chat, and debug screen.",
+  "candlelit.midnightconfig.sunsetTint": "Sunrise and sunset tint",
+  "candlelit.midnightconfig.sunsetTint.tooltip": "Add subtle warmer lighting during sunrise and sunset.",
+  "candlelit.midnightconfig.transitionSeconds": "Transition time",
+  "candlelit.midnightconfig.transitionSeconds.tooltip": "Time for light changes to smoothly transition in seconds.",
+  "candlelit.midnightconfig.excludedScreens": "Excluded screens",
+  "candlelit.midnightconfig.excludedScreens.tooltip": "Screen class names, fully qualified class names, or package wildcards such as example.gui.*."
+}

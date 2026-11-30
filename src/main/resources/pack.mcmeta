@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Candlelit resources",
+    "pack_format": ${packFormat}
+  }
+}

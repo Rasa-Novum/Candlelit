@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "candlelit",
+  "version": "${version}",
+  "name": "Candlelit",
+  "description": "Dynamically tints in-game GUIs and your HUD using Minecraft's live lighting — warm by torchlight, cool under moonlight, and gently dimmed in dark caves.",
+  "authors": ["Rasa Novum"],
+  "license": "RSL-1.0",
+  "icon": "assets/candlelit/icon.png",
+  "environment": "client",
+  "entrypoints": {"client": ["net.rasanovum.candlelit.Candlelit"]},
+  "mixins": ["candlelit.mixins.json"],
+  "depends": {"minecraft": "${minecraft}", "java": ">=${java}", "fabricloader": "*", "rosetta_library": ">=${rosetta}", "rosetta_config": ">=${rosetta}"}
+}

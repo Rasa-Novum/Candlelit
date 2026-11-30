@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[${forgeLoader},)"
+license="RSL-1.0"
+[[mods]]
+modId="candlelit"
+version="${version}"
+displayName="Candlelit"
+logoFile="assets/candlelit/icon.png"
+description="Dynamically tints in-game GUIs and your HUD using Minecraft's live lighting — warm by torchlight, cool under moonlight, and gently dimmed in dark caves."
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.candlelit]]
+modId="rosetta_library"
+mandatory=true
+versionRange="[${rosetta},)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.candlelit]]
+modId="rosetta_config"
+mandatory=true
+versionRange="[${rosetta},)"
+ordering="AFTER"
+side="CLIENT"

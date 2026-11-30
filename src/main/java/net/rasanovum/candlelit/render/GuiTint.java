@@ -1,0 +1,87 @@
+package net.rasanovum.candlelit.render;
+
+import net.minecraft.client.Minecraft;
+import net.rasanovum.candlelit.config.CandlelitConfig;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.rasanovum.candlelit.api.CandlelitApi;
+import net.rasanovum.candlelit.light.LightTint;
+import net.rasanovum.candlelit.light.PlayerLightSampler;
+
+//? if >=1.20 && <26.1 {
+import net.minecraft.client.gui.GuiGraphics;
+//?} elif >=26.1 {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?}
+
+public final class GuiTint {
+    private static final ThreadLocal<LightTint> TINT = ThreadLocal.withInitial(() -> LightTint.WHITE);
+    private static final ThreadLocal<Integer> UNTINTED = ThreadLocal.withInitial(() -> 0);
+    private static final ScreenRouting ROUTING = new ScreenRouting();
+    private GuiTint() {}
+    public static void screenChanged(Screen next) {
+        ROUTING.update(next != null, next instanceof AbstractContainerScreen<?>, CandlelitApi.isExcluded(next));
+    }
+    public static void begin(Screen screen, float partialTick) {
+        begin(!ROUTING.isExcluded() && !CandlelitApi.isExcluded(screen), partialTick);
+    }
+    public static void beginOverlay(float partialTick) {
+        if (!CandlelitConfig.enableOverlay) { begin(LightTint.WHITE); return; }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) { begin(LightTint.WHITE); return; }
+        //? if <26.2 {
+        boolean visible = !mc.options.hideGui;
+        //?} else {
+        /*boolean visible = !mc.gui.hud.isHidden();
+        *///?}
+        begin(visible, partialTick);
+    }
+    private static void begin(boolean allowed, float partialTick) {
+        begin(allowed ? PlayerLightSampler.sample(Minecraft.getInstance(), partialTick) : LightTint.WHITE);
+    }
+    static void begin(LightTint tint) { TINT.set(tint); }
+    public static void end() { TINT.remove(); }
+    public static LightTint current() { return UNTINTED.get() == 0 ? TINT.get() : LightTint.WHITE; }
+    public static void pushUntinted() { UNTINTED.set(UNTINTED.get() + 1); }
+    public static void popUntinted() {
+        int depth = UNTINTED.get();
+        if (depth <= 1) UNTINTED.remove();
+        else UNTINTED.set(depth - 1);
+    }
+    //? if <1.20 {
+    /*public static void renderOverlay(float tick, Runnable render) {
+        beginOverlay(tick);
+        try { render.run(); }
+        finally { end(); }
+    }
+    *///?} else {
+    //? if <26.1 {
+    public static void renderOverlay(GuiGraphics graphics, float tick, Runnable render) {
+    //?} else {
+    /*public static void renderOverlay(GuiGraphicsExtractor graphics, float tick, Runnable render) {
+    *///?}
+        transition(graphics, () -> beginOverlay(tick));
+        try { render.run(); }
+        finally { transition(graphics, GuiTint::end); }
+    }
+    //? if <26.1 {
+    public static void pushUntinted(GuiGraphics graphics) { transition(graphics, GuiTint::pushUntinted); }
+    public static void popUntinted(GuiGraphics graphics) { transition(graphics, GuiTint::popUntinted); }
+    private static void transition(GuiGraphics graphics, Runnable change) {
+        graphics.flush();
+        change.run();
+    }
+    //?} else {
+    /*public static void pushUntinted(GuiGraphicsExtractor graphics) { transition(graphics, GuiTint::pushUntinted); }
+    public static void popUntinted(GuiGraphicsExtractor graphics) { transition(graphics, GuiTint::popUntinted); }
+    private static void transition(GuiGraphicsExtractor graphics, Runnable change) {
+        change.run();
+        graphics.nextStratum();
+    }
+    *///?}
+    //?}
+    public static float[] shaderColor(float[] color) {
+        LightTint tint = current();
+        return tint.equals(LightTint.WHITE) ? color : new float[]{color[0]*tint.red(), color[1]*tint.green(), color[2]*tint.blue(), color[3]};
+    }
+}
