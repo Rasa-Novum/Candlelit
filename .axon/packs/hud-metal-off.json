@@ -1,0 +1,9 @@
+{
+  "name": "HUD · Metal Upscaler installed but disabled",
+  "overridesDir": ".axon/metal-off",
+  "entries": [
+    { "type": "jar", "path": ".axon/mods/common", "targets": ["1.20.1-fabric"], "optional": true },
+    { "type": "jar", "path": ".axon/mods/metal", "targets": ["1.20.1-fabric"] },
+    { "type": "jar", "path": ".axon/mods/fixes", "targets": ["1.20.1-fabric"] }
+  ]
+}

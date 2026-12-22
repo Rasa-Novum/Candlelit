@@ -115,6 +115,24 @@ class LightmapSamplerTest {
             CandlelitConfig.tintStrength = oldStrength;
         }
     }
+    @Test void torchTransitionDependsOnElapsedTimeAcrossFrameRates() {
+        var torch = new LightTint(0.95f, 0.72f, 0.45f);
+        var world = new Object();
+        for (int fps : new int[]{50, 289}) {
+            var smoother = new TintSmoother();
+            LightTint previous = smoother.update(world, MIDNIGHT, 0);
+            for (int frame = 1; frame <= fps; frame++) {
+                long now = frame * 1_000_000_000L / fps;
+                LightTint actual = smoother.update(world, torch, now);
+                assertTrue(actual.red() >= previous.red() && actual.red() <= torch.red());
+                float weight = (float) (1 - Math.exp(-now / (CandlelitConfig.transitionSeconds * 1e9)));
+                LightTint expected = MIDNIGHT.lerp(torch, weight);
+                assertTint(actual, expected.red(), expected.green(), expected.blue());
+                previous = actual;
+            }
+        }
+    }
+
     @Test void instantTransition() {
         float old = CandlelitConfig.transitionSeconds;
         try {

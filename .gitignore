@@ -5,5 +5,7 @@ build/
 run/
 versions/*/build/
 versions/*/run/
+versions/*/packs/
+.axon/mods/
 versions/*/.gradle/
 *.iml
