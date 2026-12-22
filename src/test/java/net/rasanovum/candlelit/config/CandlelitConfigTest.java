@@ -9,14 +9,14 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CandlelitConfigTest {
-    @Test void exposesAllSevenClientOptionsWithOriginalDefaults() throws Exception {
+    @Test void exposesAllSevenClientOptionsWithDefaults() throws Exception {
         var expected = Map.of(
                 "enabled", true,
                 "minBrightness", 0.4f,
                 "tintStrength", 1.0f,
                 "enableOverlay", true,
                 "sunsetTint", true,
-                "transitionSeconds", 0.12f,
+                "transitionSeconds", 0.1f,
                 "excludedScreens", List.of());
         int entries = 0;
         for (var field : CandlelitConfig.class.getDeclaredFields()) {

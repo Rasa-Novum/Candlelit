@@ -71,4 +71,18 @@ class GuiTintTest {
             CandlelitConfig.enableOverlay = enabled;
         }
     }
+
+    @Test void leakedSuspensionInsideScopeDoesNotPoisonNextScope() {
+        GuiTint.begin(DIM);
+        GuiTint.pushUntinted();
+        assertEquals(LightTint.WHITE, GuiTint.current());
+        GuiTint.end();
+
+        GuiTint.begin(DIM);
+        try {
+            assertEquals(DIM, GuiTint.current());
+        } finally {
+            GuiTint.end();
+        }
+    }
 }

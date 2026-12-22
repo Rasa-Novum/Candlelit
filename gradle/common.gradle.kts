@@ -26,7 +26,7 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.named<ProcessResources>("processResources") {
     val mixins = if (modern) listOf("ScreenMixin", "GuiNodeMixin", "GuiStateMixin", "GuiRendererMixin") else
         listOf("ScreenMixin", "ShaderColorMixin", "LightTextureAccessor") + if (mc in listOf("1.18.2", "1.19.2")) listOf("LegacyScreenRenderMixin") else emptyList()
-    val configuredMixins = mixins + listOf("ScreenRoutingMixin", "GameRendererHudMixin", "HudMixin", "ChatMixin", "DebugOverlayMixin") + (if (loader == "forge") listOf("ForgeHudMixin") else emptyList()) + if (mc == "1.18.2") listOf("ImmediateShaderColorMixin") else emptyList()
+    val configuredMixins = mixins + listOf("ScreenRoutingMixin", "HudMixin", "ChatMixin", "DebugOverlayMixin") + (if (loader == "forge") listOf("ForgeHudMixin") else emptyList()) + if (mc == "1.18.2") listOf("ImmediateShaderColorMixin") else emptyList()
     val values = mapOf(
         "version" to project.version,
         "rosetta" to project.property("deps.rosetta"),

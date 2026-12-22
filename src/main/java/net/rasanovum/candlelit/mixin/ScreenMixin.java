@@ -14,7 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?}
 
-@Mixin(Screen.class)
+@Mixin(value = Screen.class, priority = 2000)
 abstract class ScreenMixin {
     //? if >=26.1 {
     /*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;nextStratum()V", ordinal = 1))

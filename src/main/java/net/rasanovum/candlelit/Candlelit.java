@@ -1,6 +1,7 @@
 package net.rasanovum.candlelit;
 
 import net.rasanovum.candlelit.config.CandlelitConfig;
+import net.rasanovum.candlelit.render.GuiTint;
 
 //? if fabric {
 import net.fabricmc.api.ClientModInitializer;
@@ -10,6 +11,7 @@ import net.rasanovum.candlelit.api.CandlelitApi;
 public final class Candlelit implements ClientModInitializer {
     @Override public void onInitializeClient() {
         CandlelitConfig.initialize();
+        GuiTint.registerHudWrapper();
         for (var mod : FabricLoader.getInstance().getAllMods()) {
             CustomValue value = mod.getMetadata().getCustomValue("candlelit.excluded_screens");
             if (value == null) {
@@ -35,6 +37,7 @@ public final class Candlelit {
     public Candlelit() {
         if (FMLEnvironment.dist != Dist.CLIENT) return;
         CandlelitConfig.initialize();
+        GuiTint.registerHudWrapper();
         for (var mod : ModList.get().getMods()) {
             CandlelitApi.registerMetadata(mod.getModProperties().get("candlelit.excluded_screens"));
         }
@@ -49,6 +52,7 @@ import net.rasanovum.candlelit.api.CandlelitApi;
 public final class Candlelit {
     public Candlelit() {
         CandlelitConfig.initialize();
+        GuiTint.registerHudWrapper();
         for (var mod : ModList.get().getMods()) {
             CandlelitApi.registerMetadata(mod.getModProperties().get("candlelit.excluded_screens"));
         }
