@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphics;
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?}
 
-@Mixin(ChatComponent.class)
+@Mixin(value = ChatComponent.class, priority = 2000)
 abstract class ChatMixin {
     //? if <26.1 {
     @Inject(method = "render", at = @At("HEAD"))

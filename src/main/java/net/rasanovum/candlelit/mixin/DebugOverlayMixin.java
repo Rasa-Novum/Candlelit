@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphics;
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?}
 
-@Mixin(DebugScreenOverlay.class)
+@Mixin(value = DebugScreenOverlay.class, priority = 2000)
 abstract class DebugOverlayMixin {
     //? if <26.1 {
     @Inject(method = "render", at = @At("HEAD"))

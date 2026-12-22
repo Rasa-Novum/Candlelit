@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //? if <1.20 {
 /*import net.minecraft.client.gui.Gui;
-@Mixin(Gui.class)
+@Mixin(value = Gui.class, priority = 2000)
 *///?} elif <26.1 {
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,16 +21,16 @@ import net.minecraft.world.entity.Entity;
 /*import net.minecraft.client.renderer.RenderType;
 import org.spongepowered.asm.mixin.injection.Redirect;
 *///?}
-@Mixin(Gui.class)
+@Mixin(value = Gui.class, priority = 2000)
 //?} else {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.DeltaTracker;
 //? if <26.2 {
 import net.minecraft.client.gui.Gui;
-@Mixin(Gui.class)
+@Mixin(value = Gui.class, priority = 2000)
 //?} else {
 import net.minecraft.client.gui.Hud;
-@Mixin(Hud.class)
+@Mixin(value = Hud.class, priority = 2000)
 //?}
 *///?}
 abstract class HudMixin {

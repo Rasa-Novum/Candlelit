@@ -8,10 +8,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //? if <1.19 {
 import net.minecraftforge.client.gui.ForgeIngameGui;
-@Mixin(value = ForgeIngameGui.class, remap = false)
+@Mixin(value = ForgeIngameGui.class, priority = 2000, remap = false)
 //?} else {
 import net.minecraftforge.client.gui.overlay.ForgeGui;
-@Mixin(value = ForgeGui.class, remap = false)
+@Mixin(value = ForgeGui.class, priority = 2000, remap = false)
 //?}
 abstract class ForgeHudMixin {
     //? if <1.20 {

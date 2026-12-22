@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.rasanovum.candlelit.api.CandlelitApi;
 import net.rasanovum.candlelit.light.LightTint;
 import net.rasanovum.candlelit.light.PlayerLightSampler;
+import net.rasanovum.rosetta.event.ClientRenderHooks;
 
 //? if >=1.20 && <26.1 {
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,8 +18,18 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class GuiTint {
     private static final ThreadLocal<LightTint> TINT = ThreadLocal.withInitial(() -> LightTint.WHITE);
     private static final ThreadLocal<Integer> UNTINTED = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> SCOPE_UNTINTED = new ThreadLocal<>();
     private static final ScreenRouting ROUTING = new ScreenRouting();
     private GuiTint() {}
+
+    public static void registerHudWrapper() {
+        //? if <1.20 {
+        /*ClientRenderHooks.wrapHud((graphics, tick, render) -> GuiTint.renderOverlay(tick, render));
+        *///?} else {
+        ClientRenderHooks.wrapHud(GuiTint::renderOverlay);
+        //?}
+    }
+
     public static void screenChanged(Screen next) {
         ROUTING.update(next != null, next instanceof AbstractContainerScreen<?>, CandlelitApi.isExcluded(next));
     }
@@ -39,14 +50,24 @@ public final class GuiTint {
     private static void begin(boolean allowed, float partialTick) {
         begin(allowed ? PlayerLightSampler.sample(Minecraft.getInstance(), partialTick) : LightTint.WHITE);
     }
-    static void begin(LightTint tint) { TINT.set(tint); }
-    public static void end() { TINT.remove(); }
+    static void begin(LightTint tint) {
+        if (SCOPE_UNTINTED.get() == null) SCOPE_UNTINTED.set(UNTINTED.get());
+        TINT.set(tint);
+    }
+    public static void end() {
+        TINT.remove();
+        Integer saved = SCOPE_UNTINTED.get();
+        if (saved != null) {
+            SCOPE_UNTINTED.remove();
+            if (UNTINTED.get() > saved) setUntinted(saved);
+        }
+    }
     public static LightTint current() { return UNTINTED.get() == 0 ? TINT.get() : LightTint.WHITE; }
     public static void pushUntinted() { UNTINTED.set(UNTINTED.get() + 1); }
-    public static void popUntinted() {
-        int depth = UNTINTED.get();
-        if (depth <= 1) UNTINTED.remove();
-        else UNTINTED.set(depth - 1);
+    public static void popUntinted() { setUntinted(UNTINTED.get() - 1); }
+    private static void setUntinted(int depth) {
+        if (depth <= 0) UNTINTED.remove();
+        else UNTINTED.set(depth);
     }
     //? if <1.20 {
     /*public static void renderOverlay(float tick, Runnable render) {
