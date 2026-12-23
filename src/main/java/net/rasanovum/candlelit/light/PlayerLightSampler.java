@@ -32,8 +32,11 @@ public final class PlayerLightSampler {
         block = Math.max(block, Math.max(block(entity), block(world)));
         if (hasSky) sky = Math.max(sky, Math.max(sky(entity), sky(world)));
         if (ShaderCompat.active()) block = Math.max(block, ShaderCompat.heldItemLight(player));
-        LightTint tint = LightmapSampler.readable(LightmapSampler.sample(mc, block, sky, CandlelitConfig.sunsetTint ? SunsetSampler.sample(level, eye) : null));
-        return SMOOTHER.update(level, applyStrength(tint), System.nanoTime());
+        long now = System.nanoTime();
+        LightTint coloredLight = ColoredLightSampler.sample(level, player, eye, pos, block, now);
+        LightTint tint = LightmapSampler.readable(LightmapSampler.sample(mc, block, sky,
+                CandlelitConfig.sunsetTint ? SunsetSampler.sample(level, eye) : null, coloredLight));
+        return SMOOTHER.update(level, applyStrength(tint), now);
     }
     private static int safeLight(IntSupplier supplier) {
         try { return supplier.getAsInt(); }

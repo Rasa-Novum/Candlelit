@@ -16,7 +16,8 @@ final class LightmapSampler {
     private LightmapSampler() {
     }
 
-    static LightTint sample(Minecraft minecraft, int blockLight, int skyLight, SunsetSampler.Color sunset) {
+    static LightTint sample(Minecraft minecraft, int blockLight, int skyLight, SunsetSampler.Color sunset,
+            LightTint coloredLight) {
         if (minecraft.level == null) {
             return LightTint.WHITE;
         }
@@ -33,16 +34,33 @@ final class LightmapSampler {
             return LightTint.WHITE;
         }
         LightTint light = decodeAbgr(pixels.getPixelRGBA(clampedBlock, clampedSky));
+        if (coloredLight != null && clampedBlock > 0 && CandlelitConfig.coloredLightEnabled()) {
+            LightTint skyOnly = decodeAbgr(pixels.getPixelRGBA(0, clampedSky));
+            light = ColoredLightSampler.applyColoredLight(light, skyOnly, coloredLight,
+                    CandlelitConfig.coloredLightStrength());
+        }
         //?} else {
         /*LightmapRenderState state = state(minecraft);
         if (state == null || state.ambientColor == null || state.skyLightColor == null
                 || state.nightVisionColor == null || state.blockLightTint == null) {
             return LightTint.WHITE;
         }
-        LightTint light = evaluateLightmap(rgb(state.ambientColor), rgb(state.skyLightColor), rgb(state.nightVisionColor),
-                rgb(state.blockLightTint), clampedBlock, clampedSky, state.blockFactor, state.skyFactor,
+        LightTint ambient = rgb(state.ambientColor);
+        LightTint sky = rgb(state.skyLightColor);
+        LightTint nightVision = rgb(state.nightVisionColor);
+        LightTint blockTint = rgb(state.blockLightTint);
+        LightTint light = evaluateLightmap(ambient, sky, nightVision,
+                blockTint, clampedBlock, clampedSky, state.blockFactor, state.skyFactor,
                 state.nightVisionEffectIntensity, state.bossOverlayWorldDarkening,
                 state.darknessEffectScale, state.brightness);
+        if (coloredLight != null && clampedBlock > 0 && CandlelitConfig.coloredLightEnabled()) {
+            LightTint skyOnly = evaluateLightmap(ambient, sky, nightVision,
+                    blockTint, 0, clampedSky, state.blockFactor, state.skyFactor,
+                    state.nightVisionEffectIntensity, state.bossOverlayWorldDarkening,
+                    state.darknessEffectScale, state.brightness);
+            light = ColoredLightSampler.applyColoredLight(light, skyOnly, coloredLight,
+                    CandlelitConfig.coloredLightStrength());
+        }
         *///?}
 
         return SunsetSampler.applySunset(light, sunset, clampedBlock, clampedSky);
