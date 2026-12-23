@@ -17,7 +17,7 @@ import net.minecraft.client.gui.GuiGraphics;
 @Mixin(value = Screen.class, priority = 2000)
 abstract class ScreenMixin {
     //? if >=26.1 {
-    /*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;nextStratum()V", ordinal = 1))
+    /*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
     private void candlelit$begin(GuiGraphicsExtractor graphics, int x, int y, float tick, CallbackInfo ci) {
         GuiTint.begin((Screen)(Object)this, tick);
     }
@@ -25,6 +25,22 @@ abstract class ScreenMixin {
     private void candlelit$end(GuiGraphicsExtractor graphics, int x, int y, float tick, CallbackInfo ci) {
         GuiTint.end();
         graphics.nextStratum();
+    }
+    @Inject(method = "extractBackground", at = @At("HEAD"))
+    private void candlelit$backgroundStart(GuiGraphicsExtractor graphics, int x, int y, float tick, CallbackInfo ci) {
+        GuiTint.pushUntinted(graphics);
+    }
+    @Inject(method = "extractBackground", at = @At("RETURN"))
+    private void candlelit$backgroundEnd(GuiGraphicsExtractor graphics, int x, int y, float tick, CallbackInfo ci) {
+        GuiTint.popUntinted(graphics);
+    }
+    @Inject(method = "extractTransparentBackground", at = @At("HEAD"))
+    private void candlelit$transparentStart(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        GuiTint.pushUntinted(graphics);
+    }
+    @Inject(method = "extractTransparentBackground", at = @At("RETURN"))
+    private void candlelit$transparentEnd(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        GuiTint.popUntinted(graphics);
     }
     *///?} else {
     //? if >=1.20 {
