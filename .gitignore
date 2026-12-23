@@ -1,9 +1,11 @@
 .gradle/
 .stonecutter/
 .idea/
+.axon/
 build/
 run/
 versions/*/build/
 versions/*/run/
+versions/*/packs/
 versions/*/.gradle/
 *.iml
