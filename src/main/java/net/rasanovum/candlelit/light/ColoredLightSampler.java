@@ -1,11 +1,14 @@
 package net.rasanovum.candlelit.light;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.rasanovum.candlelit.config.CandlelitConfig;
@@ -14,6 +17,9 @@ final class ColoredLightSampler {
     private static final int RADIUS_XZ = 8;
     private static final int RADIUS_Y = 5;
     private static final long RESCAN_INTERVAL_NS = 100_000_000L;
+    private static final long MIN_MOVE_INTERVAL_NS = 50_000_000L;
+    private static final int MAX_CANDIDATES = 24;
+    private static final float SINGLE_WALL_ATTENUATION = 0.15f;
 
     static final LightTint WARM_LIGHT = new LightTint(1.0f, 0.72f, 0.40f);
     static final LightTint LAVA_LIGHT = new LightTint(1.0f, 0.48f, 0.16f);
@@ -29,12 +35,26 @@ final class ColoredLightSampler {
     static final LightTint PURPLE_LIGHT = new LightTint(0.76f, 0.42f, 1.0f);
     static final LightTint NEUTRAL_WHITE = new LightTint(0.95f, 0.97f, 1.0f);
 
+    private static final Map<Block, LightTint> BLOCK_COLORS = new IdentityHashMap<>();
+    private static final int[] CAND_X = new int[MAX_CANDIDATES];
+    private static final int[] CAND_Y = new int[MAX_CANDIDATES];
+    private static final int[] CAND_Z = new int[MAX_CANDIDATES];
+    private static final float[] CAND_WEIGHT = new float[MAX_CANDIDATES];
+    private static final LightTint[] CAND_COLOR = new LightTint[MAX_CANDIDATES];
+    private static final BlockPos.MutableBlockPos SCAN_POS = new BlockPos.MutableBlockPos();
+    private static final BlockPos.MutableBlockPos RAY_POS = new BlockPos.MutableBlockPos();
+
     private static Object lastLevel;
     private static int lastX;
     private static int lastY;
     private static int lastZ;
     private static long lastSampleNs;
     private static LightTint cachedTint;
+
+    @FunctionalInterface
+    interface OcclusionPredicate {
+        boolean isOccluding(int x, int y, int z);
+    }
 
     private ColoredLightSampler() {}
 
@@ -45,9 +65,68 @@ final class ColoredLightSampler {
         int cx = eyePos.getX();
         int cy = eyePos.getY();
         int cz = eyePos.getZ();
-        if (lastLevel == level && lastX == cx && lastY == cy && lastZ == cz
-                && now >= lastSampleNs && (now - lastSampleNs) < RESCAN_INTERVAL_NS) {
-            return cachedTint;
+        if (lastLevel == level && now >= lastSampleNs) {
+            long elapsed = now - lastSampleNs;
+            boolean samePos = lastX == cx && lastY == cy && lastZ == cz;
+            if (elapsed < (samePos ? RESCAN_INTERVAL_NS : MIN_MOVE_INTERVAL_NS)) {
+                return cachedTint;
+            }
+        }
+
+        float eyeX = (float) eye.x;
+        float eyeY = (float) eye.y;
+        float eyeZ = (float) eye.z;
+
+        int count = 0;
+        int minIdx = 0;
+        float minWeight = Float.MAX_VALUE;
+
+        for (int dy = -RADIUS_Y; dy <= RADIUS_Y; dy++) {
+            int y = cy + dy;
+            for (int dz = -RADIUS_XZ; dz <= RADIUS_XZ; dz++) {
+                int z = cz + dz;
+                for (int dx = -RADIUS_XZ; dx <= RADIUS_XZ; dx++) {
+                    int x = cx + dx;
+                    SCAN_POS.set(x, y, z);
+                    BlockState state = level.getBlockState(SCAN_POS);
+                    int emission = state.getLightEmission();
+                    if (emission <= 0) continue;
+
+                    float rx = (x + 0.5f) - eyeX;
+                    float ry = (y + 0.5f) - eyeY;
+                    float rz = (z + 0.5f) - eyeZ;
+                    float distSq = rx * rx + ry * ry + rz * rz;
+                    if (distSq > (float) (emission * emission)) continue;
+
+                    float w = weight(emission, distSq);
+                    if (count < MAX_CANDIDATES) {
+                        CAND_X[count] = x;
+                        CAND_Y[count] = y;
+                        CAND_Z[count] = z;
+                        CAND_WEIGHT[count] = w;
+                        CAND_COLOR[count] = colorForBlock(state, level, SCAN_POS);
+                        if (w < minWeight) {
+                            minWeight = w;
+                            minIdx = count;
+                        }
+                        count++;
+                    } else if (w > minWeight) {
+                        CAND_X[minIdx] = x;
+                        CAND_Y[minIdx] = y;
+                        CAND_Z[minIdx] = z;
+                        CAND_WEIGHT[minIdx] = w;
+                        CAND_COLOR[minIdx] = colorForBlock(state, level, SCAN_POS);
+                        minWeight = CAND_WEIGHT[0];
+                        minIdx = 0;
+                        for (int i = 1; i < MAX_CANDIDATES; i++) {
+                            if (CAND_WEIGHT[i] < minWeight) {
+                                minWeight = CAND_WEIGHT[i];
+                                minIdx = i;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         float sumR = 0.0f;
@@ -55,32 +134,15 @@ final class ColoredLightSampler {
         float sumB = 0.0f;
         float totalWeight = 0.0f;
 
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int dy = -RADIUS_Y; dy <= RADIUS_Y; dy++) {
-            int y = cy + dy;
-            for (int dz = -RADIUS_XZ; dz <= RADIUS_XZ; dz++) {
-                int z = cz + dz;
-                for (int dx = -RADIUS_XZ; dx <= RADIUS_XZ; dx++) {
-                    int x = cx + dx;
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    int emission = state.getLightEmission();
-                    if (emission <= 0) continue;
-
-                    float rx = (x + 0.5f) - (float) eye.x;
-                    float ry = (y + 0.5f) - (float) eye.y;
-                    float rz = (z + 0.5f) - (float) eye.z;
-                    float distSq = rx * rx + ry * ry + rz * rz;
-                    if (distSq > (float) (emission * emission)) continue;
-
-                    LightTint color = colorForBlock(state, level, cursor);
-                    float w = weight(emission, distSq);
-                    sumR += color.red() * w;
-                    sumG += color.green() * w;
-                    sumB += color.blue() * w;
-                    totalWeight += w;
-                }
-            }
+        for (int i = 0; i < count; i++) {
+            float visibility = traceOcclusion(eyeX, eyeY, eyeZ, CAND_X[i], CAND_Y[i], CAND_Z[i], level);
+            if (visibility <= 0.0f) continue;
+            float w = CAND_WEIGHT[i] * visibility;
+            LightTint color = CAND_COLOR[i];
+            sumR += color.red() * w;
+            sumG += color.green() * w;
+            sumB += color.blue() * w;
+            totalWeight += w;
         }
 
         if (player != null && ShaderCompat.active()) {
@@ -108,18 +170,78 @@ final class ColoredLightSampler {
         return result;
     }
 
+    private static float traceOcclusion(float x0, float y0, float z0, int tx, int ty, int tz, ClientLevel level) {
+        return traceOcclusion(x0, y0, z0, tx, ty, tz, (x, y, z) -> {
+            RAY_POS.set(x, y, z);
+            return level.getBlockState(RAY_POS).canOcclude();
+        });
+    }
+
+    static float traceOcclusion(float x0, float y0, float z0, int tx, int ty, int tz, OcclusionPredicate occluder) {
+        int ix = (int) Math.floor(x0);
+        int iy = (int) Math.floor(y0);
+        int iz = (int) Math.floor(z0);
+        if (ix == tx && iy == ty && iz == tz) return 1.0f;
+
+        float dx = (tx + 0.5f) - x0;
+        float dy = (ty + 0.5f) - y0;
+        float dz = (tz + 0.5f) - z0;
+
+        int stepX = dx > 0.0f ? 1 : (dx < 0.0f ? -1 : 0);
+        int stepY = dy > 0.0f ? 1 : (dy < 0.0f ? -1 : 0);
+        int stepZ = dz > 0.0f ? 1 : (dz < 0.0f ? -1 : 0);
+
+        float tDeltaX = dx == 0.0f ? Float.POSITIVE_INFINITY : Math.abs(1.0f / dx);
+        float tDeltaY = dy == 0.0f ? Float.POSITIVE_INFINITY : Math.abs(1.0f / dy);
+        float tDeltaZ = dz == 0.0f ? Float.POSITIVE_INFINITY : Math.abs(1.0f / dz);
+
+        float tMaxX = dx > 0.0f ? ((ix + 1) - x0) / dx : (dx < 0.0f ? (x0 - ix) / (-dx) : Float.POSITIVE_INFINITY);
+        float tMaxY = dy > 0.0f ? ((iy + 1) - y0) / dy : (dy < 0.0f ? (y0 - iy) / (-dy) : Float.POSITIVE_INFINITY);
+        float tMaxZ = dz > 0.0f ? ((iz + 1) - z0) / dz : (dz < 0.0f ? (z0 - iz) / (-dz) : Float.POSITIVE_INFINITY);
+
+        int maxSteps = Math.abs(tx - ix) + Math.abs(ty - iy) + Math.abs(tz - iz);
+        int hits = 0;
+
+        for (int step = 0; step < maxSteps; step++) {
+            if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+                ix += stepX;
+                tMaxX += tDeltaX;
+            } else if (tMaxY < tMaxZ) {
+                iy += stepY;
+                tMaxY += tDeltaY;
+            } else {
+                iz += stepZ;
+                tMaxZ += tDeltaZ;
+            }
+            if (ix == tx && iy == ty && iz == tz) break;
+            if (occluder.isOccluding(ix, iy, iz)) {
+                hits++;
+                if (hits >= 2) return 0.0f;
+            }
+        }
+        return hits == 0 ? 1.0f : SINGLE_WALL_ATTENUATION;
+    }
+
     private static LightTint colorForBlock(BlockState state, ClientLevel level, BlockPos pos) {
+        Block block = state.getBlock();
+        LightTint cached = BLOCK_COLORS.get(block);
+        if (cached != null) return cached;
         int mapRgb = 0;
         try {
             mapRgb = state.getMapColor(level, pos).col;
         } catch (RuntimeException ignored) {}
-        return colorForId(state.getBlock().getDescriptionId(), mapRgb);
+        LightTint resolved = colorForId(block.getDescriptionId(), mapRgb);
+        BLOCK_COLORS.put(block, resolved);
+        return resolved;
     }
 
     private static LightTint colorForHeldItem(ItemStack stack) {
         if (stack.is(Items.LAVA_BUCKET)) return LAVA_LIGHT;
         if (stack.getItem() instanceof BlockItem blockItem) {
-            return colorForId(blockItem.getBlock().getDescriptionId(), 0);
+            Block block = blockItem.getBlock();
+            LightTint cached = BLOCK_COLORS.get(block);
+            if (cached != null) return cached;
+            return colorForId(block.getDescriptionId(), 0);
         }
         return WARM_LIGHT;
     }
