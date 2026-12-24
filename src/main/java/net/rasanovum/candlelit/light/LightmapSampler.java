@@ -16,10 +16,10 @@ final class LightmapSampler {
     private LightmapSampler() {
     }
 
-    static LightTint sample(Minecraft minecraft, int blockLight, int skyLight, SunsetSampler.Color sunset,
-            LightTint coloredLight) {
+    static LightGradient sampleGradient(Minecraft minecraft, int blockLight, int skyLight, SunsetSampler.Color sunset,
+            LightGradient coloredLight) {
         if (minecraft.level == null) {
-            return LightTint.WHITE;
+            return LightGradient.WHITE;
         }
         int clampedBlock = Math.max(0, Math.min(15, blockLight));
         int clampedSky = Math.max(0, Math.min(15, skyLight));
@@ -27,43 +27,60 @@ final class LightmapSampler {
         //? if <26.1 {
         LightTexture texture = minecraft.gameRenderer.lightTexture();
         if (texture == null) {
-            return LightTint.WHITE;
+            return LightGradient.WHITE;
         }
         NativeImage pixels = ((LightTextureAccessor) texture).candlelit$getLightPixels();
         if (pixels == null || pixels.getWidth() <= clampedBlock || pixels.getHeight() <= clampedSky) {
-            return LightTint.WHITE;
+            return LightGradient.WHITE;
         }
-        LightTint light = decodeAbgr(pixels.getPixelRGBA(clampedBlock, clampedSky));
+        LightTint base = decodeAbgr(pixels.getPixelRGBA(clampedBlock, clampedSky));
+        LightTint skyOnly = null;
         if (coloredLight != null && clampedBlock > 0 && CandlelitConfig.coloredLightEnabled()) {
-            LightTint skyOnly = decodeAbgr(pixels.getPixelRGBA(0, clampedSky));
-            light = ColoredLightSampler.applyColoredLight(light, skyOnly, coloredLight,
-                    CandlelitConfig.coloredLightStrength());
+            skyOnly = decodeAbgr(pixels.getPixelRGBA(0, clampedSky));
         }
         //?} else {
         /*LightmapRenderState state = state(minecraft);
         if (state == null || state.ambientColor == null || state.skyLightColor == null
                 || state.nightVisionColor == null || state.blockLightTint == null) {
-            return LightTint.WHITE;
+            return LightGradient.WHITE;
         }
         LightTint ambient = rgb(state.ambientColor);
         LightTint sky = rgb(state.skyLightColor);
         LightTint nightVision = rgb(state.nightVisionColor);
         LightTint blockTint = rgb(state.blockLightTint);
-        LightTint light = evaluateLightmap(ambient, sky, nightVision,
+        LightTint base = evaluateLightmap(ambient, sky, nightVision,
                 blockTint, clampedBlock, clampedSky, state.blockFactor, state.skyFactor,
                 state.nightVisionEffectIntensity, state.bossOverlayWorldDarkening,
                 state.darknessEffectScale, state.brightness);
+        LightTint skyOnly = null;
         if (coloredLight != null && clampedBlock > 0 && CandlelitConfig.coloredLightEnabled()) {
-            LightTint skyOnly = evaluateLightmap(ambient, sky, nightVision,
+            skyOnly = evaluateLightmap(ambient, sky, nightVision,
                     blockTint, 0, clampedSky, state.blockFactor, state.skyFactor,
                     state.nightVisionEffectIntensity, state.bossOverlayWorldDarkening,
                     state.darknessEffectScale, state.brightness);
-            light = ColoredLightSampler.applyColoredLight(light, skyOnly, coloredLight,
-                    CandlelitConfig.coloredLightStrength());
         }
         *///?}
 
-        return SunsetSampler.applySunset(light, sunset, clampedBlock, clampedSky);
+        if (skyOnly == null) {
+            return LightGradient.uniform(SunsetSampler.applySunset(base, sunset, clampedBlock, clampedSky));
+        }
+        float strength = CandlelitConfig.coloredLightStrength();
+        LightTint tl = SunsetSampler.applySunset(
+                ColoredLightSampler.applyColoredLight(base, skyOnly, coloredLight.topLeft(), strength),
+                sunset, clampedBlock, clampedSky);
+        if (coloredLight.isUniform()) {
+            return LightGradient.uniform(tl);
+        }
+        LightTint tr = SunsetSampler.applySunset(
+                ColoredLightSampler.applyColoredLight(base, skyOnly, coloredLight.topRight(), strength),
+                sunset, clampedBlock, clampedSky);
+        LightTint bl = SunsetSampler.applySunset(
+                ColoredLightSampler.applyColoredLight(base, skyOnly, coloredLight.bottomLeft(), strength),
+                sunset, clampedBlock, clampedSky);
+        LightTint br = SunsetSampler.applySunset(
+                ColoredLightSampler.applyColoredLight(base, skyOnly, coloredLight.bottomRight(), strength),
+                sunset, clampedBlock, clampedSky);
+        return new LightGradient(tl, tr, bl, br);
     }
 
     //? if >=26.1 && <26.2 {

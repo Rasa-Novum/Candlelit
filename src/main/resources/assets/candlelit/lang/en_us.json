@@ -14,6 +14,8 @@
   "candlelit.midnightconfig.coloredLightTint.tooltip": "Tint interfaces toward the color of nearby light sources (per light source).",
   "candlelit.midnightconfig.coloredLightStrength": "Colored light strength",
   "candlelit.midnightconfig.coloredLightStrength.tooltip": "Controls how strongly light source hues tint the interface (lower values desaturate toward vanilla lighting).",
+  "candlelit.midnightconfig.directionalLightTint": "Directional light blending",
+  "candlelit.midnightconfig.directionalLightTint.tooltip": "Blend nearby light colors across the interface based on their direction around you.",
   "candlelit.midnightconfig.transitionSeconds": "Transition time",
   "candlelit.midnightconfig.transitionSeconds.tooltip": "Time for light changes to smoothly transition in seconds.",
   "candlelit.midnightconfig.excludedScreens": "Excluded screens",

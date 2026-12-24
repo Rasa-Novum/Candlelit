@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GuiStateMixin {
     @Inject(method = "lambda$forEachElement$0", at = @At("HEAD"))
     private static void candlelit$begin(Consumer<?> consumer, @Coerce Object node, CallbackInfo ci) {
-        VertexTint.begin(((TintedNode)node).candlelit$tint());
+        VertexTint.begin(((TintedNode)node).candlelit$gradient());
     }
     @Inject(method = "lambda$forEachElement$0", at = @At("RETURN"))
     private static void candlelit$end(Consumer<?> consumer, @Coerce Object node, CallbackInfo ci) {

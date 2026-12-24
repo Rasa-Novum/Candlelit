@@ -41,6 +41,11 @@ final class ColoredLightSampler {
     private static final int[] CAND_Z = new int[MAX_CANDIDATES];
     private static final float[] CAND_WEIGHT = new float[MAX_CANDIDATES];
     private static final LightTint[] CAND_COLOR = new LightTint[MAX_CANDIDATES];
+    private static final float[] VIS_DX = new float[MAX_CANDIDATES];
+    private static final float[] VIS_DY = new float[MAX_CANDIDATES];
+    private static final float[] VIS_DZ = new float[MAX_CANDIDATES];
+    private static final float[] VIS_WEIGHT = new float[MAX_CANDIDATES];
+    private static final LightTint[] VIS_COLOR = new LightTint[MAX_CANDIDATES];
     private static final BlockPos.MutableBlockPos SCAN_POS = new BlockPos.MutableBlockPos();
     private static final BlockPos.MutableBlockPos RAY_POS = new BlockPos.MutableBlockPos();
 
@@ -49,7 +54,7 @@ final class ColoredLightSampler {
     private static int lastY;
     private static int lastZ;
     private static long lastSampleNs;
-    private static LightTint cachedTint;
+    private static int visibleCount;
 
     @FunctionalInterface
     interface OcclusionPredicate {
@@ -58,21 +63,59 @@ final class ColoredLightSampler {
 
     private ColoredLightSampler() {}
 
-    static LightTint sample(ClientLevel level, Player player, Vec3 eye, BlockPos eyePos, int blockLight, long now) {
+    static LightGradient sample(ClientLevel level, Player player, Vec3 eye, BlockPos eyePos, int blockLight,
+            float partialTick, long now) {
         if (!CandlelitConfig.coloredLightEnabled() || level == null || blockLight <= 0) {
             return null;
         }
         int cx = eyePos.getX();
         int cy = eyePos.getY();
         int cz = eyePos.getZ();
+        boolean needsScan = true;
         if (lastLevel == level && now >= lastSampleNs) {
             long elapsed = now - lastSampleNs;
             boolean samePos = lastX == cx && lastY == cy && lastZ == cz;
             if (elapsed < (samePos ? RESCAN_INTERVAL_NS : MIN_MOVE_INTERVAL_NS)) {
-                return cachedTint;
+                needsScan = false;
             }
         }
 
+        if (needsScan) {
+            scanWorld(level, eye, cx, cy, cz);
+            lastLevel = level;
+            lastX = cx;
+            lastY = cy;
+            lastZ = cz;
+            lastSampleNs = now;
+        }
+
+        LightTint heldColor = null;
+        float heldWeight = 0.0f;
+        if (player != null && ShaderCompat.active()) {
+            float hr = 0.0f, hg = 0.0f, hb = 0.0f;
+            for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem()}) {
+                int emission = ShaderCompat.itemLight(stack);
+                if (emission <= 0) continue;
+                LightTint color = colorForHeldItem(stack);
+                float w = weight(emission, 0.25f);
+                hr += color.red() * w;
+                hg += color.green() * w;
+                hb += color.blue() * w;
+                heldWeight += w;
+            }
+            if (heldWeight > 0.0f) {
+                heldColor = normalizePeak(hr / heldWeight, hg / heldWeight, hb / heldWeight);
+            }
+        }
+
+        boolean directional = CandlelitConfig.directionalLightEnabled();
+        float yawDeg = player != null ? player.getViewYRot(partialTick) : 0.0f;
+        float pitchDeg = player != null ? player.getViewXRot(partialTick) : 0.0f;
+        return projectDirectional(VIS_DX, VIS_DY, VIS_DZ, VIS_WEIGHT, VIS_COLOR, visibleCount,
+                yawDeg, pitchDeg, directional, heldColor, heldWeight);
+    }
+
+    private static void scanWorld(ClientLevel level, Vec3 eye, int cx, int cy, int cz) {
         float eyeX = (float) eye.x;
         float eyeY = (float) eye.y;
         float eyeZ = (float) eye.z;
@@ -129,45 +172,104 @@ final class ColoredLightSampler {
             }
         }
 
-        float sumR = 0.0f;
-        float sumG = 0.0f;
-        float sumB = 0.0f;
-        float totalWeight = 0.0f;
-
+        int vis = 0;
         for (int i = 0; i < count; i++) {
             float visibility = traceOcclusion(eyeX, eyeY, eyeZ, CAND_X[i], CAND_Y[i], CAND_Z[i], level);
             if (visibility <= 0.0f) continue;
-            float w = CAND_WEIGHT[i] * visibility;
-            LightTint color = CAND_COLOR[i];
-            sumR += color.red() * w;
-            sumG += color.green() * w;
-            sumB += color.blue() * w;
-            totalWeight += w;
+            VIS_DX[vis] = (CAND_X[i] + 0.5f) - eyeX;
+            VIS_DY[vis] = (CAND_Y[i] + 0.5f) - eyeY;
+            VIS_DZ[vis] = (CAND_Z[i] + 0.5f) - eyeZ;
+            VIS_WEIGHT[vis] = CAND_WEIGHT[i] * visibility;
+            VIS_COLOR[vis] = CAND_COLOR[i];
+            vis++;
+        }
+        visibleCount = vis;
+    }
+
+    static LightGradient projectDirectional(float[] dx, float[] dy, float[] dz, float[] weights, LightTint[] colors,
+            int count, float yawDeg, float pitchDeg, boolean directional, LightTint heldColor, float heldWeight) {
+        double yawRad = Math.toRadians(yawDeg);
+        double pitchRad = Math.toRadians(pitchDeg);
+        float sinYaw = (float) Math.sin(yawRad);
+        float cosYaw = (float) Math.cos(yawRad);
+        float sinPitch = (float) Math.sin(pitchRad);
+        float cosPitch = (float) Math.cos(pitchRad);
+
+        // Camera right = (-cosYaw, 0, -sinYaw), camera up = right x forward
+        float rightX = -cosYaw;
+        float rightZ = -sinYaw;
+        float upX = -sinYaw * sinPitch;
+        float upY = cosPitch;
+        float upZ = cosYaw * sinPitch;
+
+        float sumR = 0.0f, sumG = 0.0f, sumB = 0.0f, totalW = 0.0f;
+        float tlR = 0.0f, tlG = 0.0f, tlB = 0.0f, tlW = 0.0f;
+        float trR = 0.0f, trG = 0.0f, trB = 0.0f, trW = 0.0f;
+        float blR = 0.0f, blG = 0.0f, blB = 0.0f, blW = 0.0f;
+        float brR = 0.0f, brG = 0.0f, brB = 0.0f, brW = 0.0f;
+
+        for (int i = 0; i < count; i++) {
+            float w = weights[i];
+            if (w <= 0.0f) continue;
+            LightTint c = colors[i];
+            sumR += c.red() * w;
+            sumG += c.green() * w;
+            sumB += c.blue() * w;
+            totalW += w;
+
+            if (!directional) continue;
+
+            float rx = dx[i];
+            float ry = dy[i];
+            float rz = dz[i];
+            float dist = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
+            float uRight = 0.5f;
+            float vBottom = 0.5f;
+            if (dist > 0.001f) {
+                float invDist = 1.0f / dist;
+                float nx = rx * invDist;
+                float ny = ry * invDist;
+                float nz = rz * invDist;
+                uRight = LightmapSampler.clamp01((nx * rightX + nz * rightZ) * 0.5f + 0.5f);
+                vBottom = LightmapSampler.clamp01(-(nx * upX + ny * upY + nz * upZ) * 0.5f + 0.5f);
+            }
+            float uLeft = 1.0f - uRight;
+            float vTop = 1.0f - vBottom;
+
+            float wTL = w * uLeft * vTop;
+            float wTR = w * uRight * vTop;
+            float wBL = w * uLeft * vBottom;
+            float wBR = w * uRight * vBottom;
+
+            tlR += c.red() * wTL; tlG += c.green() * wTL; tlB += c.blue() * wTL; tlW += wTL;
+            trR += c.red() * wTR; trG += c.green() * wTR; trB += c.blue() * wTR; trW += wTR;
+            blR += c.red() * wBL; blG += c.green() * wBL; blB += c.blue() * wBL; blW += wBL;
+            brR += c.red() * wBR; brG += c.green() * wBR; brB += c.blue() * wBR; brW += wBR;
         }
 
-        if (player != null && ShaderCompat.active()) {
-            for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem()}) {
-                int emission = ShaderCompat.itemLight(stack);
-                if (emission <= 0) continue;
-                LightTint color = colorForHeldItem(stack);
-                float w = weight(emission, 0.25f);
-                sumR += color.red() * w;
-                sumG += color.green() * w;
-                sumB += color.blue() * w;
-                totalWeight += w;
+        if (heldColor != null && heldWeight > 0.0f) {
+            sumR += heldColor.red() * heldWeight;
+            sumG += heldColor.green() * heldWeight;
+            sumB += heldColor.blue() * heldWeight;
+            totalW += heldWeight;
+            if (directional) {
+                float q = heldWeight * 0.25f;
+                tlR += heldColor.red() * q; tlG += heldColor.green() * q; tlB += heldColor.blue() * q; tlW += q;
+                trR += heldColor.red() * q; trG += heldColor.green() * q; trB += heldColor.blue() * q; trW += q;
+                blR += heldColor.red() * q; blG += heldColor.green() * q; blB += heldColor.blue() * q; blW += q;
+                brR += heldColor.red() * q; brG += heldColor.green() * q; brB += heldColor.blue() * q; brW += q;
             }
         }
 
-        LightTint result = totalWeight > 0.0f
-                ? normalizePeak(sumR / totalWeight, sumG / totalWeight, sumB / totalWeight)
-                : null;
-        lastLevel = level;
-        lastX = cx;
-        lastY = cy;
-        lastZ = cz;
-        lastSampleNs = now;
-        cachedTint = result;
-        return result;
+        if (totalW <= 0.0f) return null;
+        LightTint center = normalizePeak(sumR / totalW, sumG / totalW, sumB / totalW);
+        if (!directional) return LightGradient.uniform(center);
+
+        LightTint tl = tlW > 0.0001f ? normalizePeak(tlR / tlW, tlG / tlW, tlB / tlW) : center;
+        LightTint tr = trW > 0.0001f ? normalizePeak(trR / trW, trG / trW, trB / trW) : center;
+        LightTint bl = blW > 0.0001f ? normalizePeak(blR / blW, blG / blW, blB / blW) : center;
+        LightTint br = brW > 0.0001f ? normalizePeak(brR / brW, brG / brW, brB / brW) : center;
+        return new LightGradient(tl, tr, bl, br);
     }
 
     private static float traceOcclusion(float x0, float y0, float z0, int tx, int ty, int tz, ClientLevel level) {
