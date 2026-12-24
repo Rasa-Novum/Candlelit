@@ -25,8 +25,9 @@ public final class VertexTint implements VertexConsumer {
     }
 
     public static void begin(LightGradient gradient) {
-        CURRENT.set(gradient);
-        if (!gradient.isUniform()) {
+        LightGradient safe = gradient == null ? LightGradient.WHITE : gradient;
+        CURRENT.set(safe);
+        if (!safe.isUniform()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.getWindow() != null) {
                 GUI_WIDTH.set((float) mc.getWindow().getGuiScaledWidth());

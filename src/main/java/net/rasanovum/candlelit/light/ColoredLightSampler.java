@@ -63,9 +63,23 @@ final class ColoredLightSampler {
 
     private ColoredLightSampler() {}
 
+    static void clearCache() {
+        lastLevel = null;
+        lastSampleNs = 0L;
+        visibleCount = 0;
+        java.util.Arrays.fill(CAND_COLOR, null);
+        java.util.Arrays.fill(VIS_COLOR, null);
+    }
+
     static LightGradient sample(ClientLevel level, Player player, Vec3 eye, BlockPos eyePos, int blockLight,
             float partialTick, long now) {
-        if (!CandlelitConfig.coloredLightEnabled() || level == null || blockLight <= 0) {
+        if (!CandlelitConfig.coloredLightEnabled() || level == null) {
+            if (lastLevel != null) clearCache();
+            return null;
+        }
+        if (blockLight <= 0) {
+            lastSampleNs = 0L;
+            visibleCount = 0;
             return null;
         }
         int cx = eyePos.getX();
@@ -93,14 +107,24 @@ final class ColoredLightSampler {
         float heldWeight = 0.0f;
         if (player != null && ShaderCompat.active()) {
             float hr = 0.0f, hg = 0.0f, hb = 0.0f;
-            for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem()}) {
-                int emission = ShaderCompat.itemLight(stack);
-                if (emission <= 0) continue;
-                LightTint color = colorForHeldItem(stack);
-                float w = weight(emission, 0.25f);
-                hr += color.red() * w;
-                hg += color.green() * w;
-                hb += color.blue() * w;
+            ItemStack main = player.getMainHandItem();
+            int mainEmission = ShaderCompat.itemLight(main);
+            if (mainEmission > 0) {
+                LightTint c = colorForHeldItem(main);
+                float w = weight(mainEmission, 0.25f);
+                hr += c.red() * w;
+                hg += c.green() * w;
+                hb += c.blue() * w;
+                heldWeight += w;
+            }
+            ItemStack off = player.getOffhandItem();
+            int offEmission = ShaderCompat.itemLight(off);
+            if (offEmission > 0) {
+                LightTint c = colorForHeldItem(off);
+                float w = weight(offEmission, 0.25f);
+                hr += c.red() * w;
+                hg += c.green() * w;
+                hb += c.blue() * w;
                 heldWeight += w;
             }
             if (heldWeight > 0.0f) {
@@ -173,8 +197,12 @@ final class ColoredLightSampler {
         }
 
         int vis = 0;
+        OcclusionPredicate occluder = (x, y, z) -> {
+            RAY_POS.set(x, y, z);
+            return level.getBlockState(RAY_POS).canOcclude();
+        };
         for (int i = 0; i < count; i++) {
-            float visibility = traceOcclusion(eyeX, eyeY, eyeZ, CAND_X[i], CAND_Y[i], CAND_Z[i], level);
+            float visibility = traceOcclusion(eyeX, eyeY, eyeZ, CAND_X[i], CAND_Y[i], CAND_Z[i], occluder);
             if (visibility <= 0.0f) continue;
             VIS_DX[vis] = (CAND_X[i] + 0.5f) - eyeX;
             VIS_DY[vis] = (CAND_Y[i] + 0.5f) - eyeY;
@@ -270,13 +298,6 @@ final class ColoredLightSampler {
         LightTint bl = blW > 0.0001f ? normalizePeak(blR / blW, blG / blW, blB / blW) : center;
         LightTint br = brW > 0.0001f ? normalizePeak(brR / brW, brG / brW, brB / brW) : center;
         return new LightGradient(tl, tr, bl, br);
-    }
-
-    private static float traceOcclusion(float x0, float y0, float z0, int tx, int ty, int tz, ClientLevel level) {
-        return traceOcclusion(x0, y0, z0, tx, ty, tz, (x, y, z) -> {
-            RAY_POS.set(x, y, z);
-            return level.getBlockState(RAY_POS).canOcclude();
-        });
     }
 
     static float traceOcclusion(float x0, float y0, float z0, int tx, int ty, int tz, OcclusionPredicate occluder) {

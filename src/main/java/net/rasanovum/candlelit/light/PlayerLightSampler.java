@@ -21,6 +21,7 @@ public final class PlayerLightSampler {
         var player = mc.player;
         long now = System.nanoTime();
         if (!CandlelitConfig.tintEnabled() || level == null || player == null) {
+            ColoredLightSampler.clearCache();
             return smooth(null, LightGradient.WHITE, now);
         }
         var eye = player.getEyePosition(partialTick);
