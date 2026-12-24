@@ -1,4 +1,4 @@
-plugins { id("net.neoforged.moddev"); `maven-publish`; `java-library` }
+plugins { id("net.neoforged.moddev"); id("me.modmuss50.mod-publish-plugin"); `maven-publish`; `java-library` }
 apply(from = rootProject.file("gradle/common.gradle.kts"))
 neoForge {
     version = property("deps.neoforge_version").toString()

@@ -1,4 +1,4 @@
-plugins { id("net.neoforged.moddev.legacyforge"); `maven-publish`; `java-library` }
+plugins { id("net.neoforged.moddev.legacyforge"); id("me.modmuss50.mod-publish-plugin"); `maven-publish`; `java-library` }
 apply(from = rootProject.file("gradle/common.gradle.kts"))
 legacyForge {
     version = "${property("deps.minecraft")}-${property("deps.forge_version")}"

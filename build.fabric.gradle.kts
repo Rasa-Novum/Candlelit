@@ -1,4 +1,4 @@
-plugins { id("fabric-loom"); `maven-publish`; `java-library` }
+plugins { id("fabric-loom"); id("me.modmuss50.mod-publish-plugin"); `maven-publish`; `java-library` }
 apply(from = rootProject.file("gradle/common.gradle.kts"))
 val mc = property("deps.minecraft").toString()
 val modern = mc.startsWith("26.")
