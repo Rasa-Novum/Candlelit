@@ -9,3 +9,5 @@ versions/*/run/
 versions/*/packs/
 versions/*/.gradle/
 *.iml
+*.log
+/src/test/

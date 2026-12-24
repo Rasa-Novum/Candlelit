@@ -5,6 +5,7 @@ import net.rasanovum.candlelit.config.CandlelitConfig;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.rasanovum.candlelit.api.CandlelitApi;
+import net.rasanovum.candlelit.light.LightGradient;
 import net.rasanovum.candlelit.light.LightTint;
 import net.rasanovum.candlelit.light.PlayerLightSampler;
 import net.rasanovum.rosetta.event.ClientRenderHooks;
@@ -16,7 +17,7 @@ import net.minecraft.client.gui.GuiGraphics;
 *///?}
 
 public final class GuiTint {
-    private static final ThreadLocal<LightTint> TINT = ThreadLocal.withInitial(() -> LightTint.WHITE);
+    private static final ThreadLocal<LightGradient> TINT = ThreadLocal.withInitial(() -> LightGradient.WHITE);
     private static final ThreadLocal<Integer> UNTINTED = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Integer> SCOPE_UNTINTED = new ThreadLocal<>();
     private static final ScreenRouting ROUTING = new ScreenRouting();
@@ -37,9 +38,9 @@ public final class GuiTint {
         begin(!ROUTING.isExcluded() && !CandlelitApi.isExcluded(screen), partialTick);
     }
     public static void beginOverlay(float partialTick) {
-        if (!CandlelitConfig.enableOverlay) { begin(LightTint.WHITE); return; }
+        if (!CandlelitConfig.enableOverlay) { begin(LightGradient.WHITE); return; }
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.level == null || mc.player == null) { begin(LightTint.WHITE); return; }
+        if (mc == null || mc.level == null || mc.player == null) { begin(LightGradient.WHITE); return; }
         //? if <26.2 {
         boolean visible = !mc.options.hideGui;
         //?} else {
@@ -48,11 +49,14 @@ public final class GuiTint {
         begin(visible, partialTick);
     }
     private static void begin(boolean allowed, float partialTick) {
-        begin(allowed ? PlayerLightSampler.sample(Minecraft.getInstance(), partialTick) : LightTint.WHITE);
+        begin(allowed ? PlayerLightSampler.sampleGradient(Minecraft.getInstance(), partialTick) : LightGradient.WHITE);
     }
     static void begin(LightTint tint) {
+        begin(LightGradient.uniform(tint));
+    }
+    static void begin(LightGradient gradient) {
         if (SCOPE_UNTINTED.get() == null) SCOPE_UNTINTED.set(UNTINTED.get());
-        TINT.set(tint);
+        TINT.set(gradient);
     }
     public static void end() {
         TINT.remove();
@@ -62,7 +66,8 @@ public final class GuiTint {
             if (UNTINTED.get() > saved) setUntinted(saved);
         }
     }
-    public static LightTint current() { return UNTINTED.get() == 0 ? TINT.get() : LightTint.WHITE; }
+    public static LightTint current() { return currentGradient().average(); }
+    public static LightGradient currentGradient() { return UNTINTED.get() == 0 ? TINT.get() : LightGradient.WHITE; }
     public static void pushUntinted() { UNTINTED.set(UNTINTED.get() + 1); }
     public static void popUntinted() { setUntinted(UNTINTED.get() - 1); }
     private static void setUntinted(int depth) {

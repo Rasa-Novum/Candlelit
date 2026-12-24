@@ -1,7 +1,7 @@
 package net.rasanovum.candlelit.render;
 
-import net.rasanovum.candlelit.light.LightTint;
+import net.rasanovum.candlelit.light.LightGradient;
 
 public interface TintedNode {
-    LightTint candlelit$tint();
+    LightGradient candlelit$gradient();
 }
