@@ -62,7 +62,7 @@ dependencies {
     add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher:1.11.4")
 }
 tasks.withType<Test>().configureEach { useJUnitPlatform() }
-tasks.named<Jar>("jar") { from(rootProject.file("LICENSE")) }
+tasks.named<Jar>("jar") { from(rootProject.file("LICENSE.md")) }
 // The published mod is self-contained; runtime dependencies are already nested in its jar.
 // Keep them on development classpaths, not on the outgoing Maven variants.
 configurations.named("runtimeElements") { setExtendsFrom(emptyList()) }

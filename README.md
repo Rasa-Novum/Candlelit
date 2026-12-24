@@ -22,6 +22,6 @@ See [integration.md](docs/integration.md) for excluding custom screens and sampl
 
 ## License
 
-**Candlelit** is licensed under the **Responsive Source License v1.0 (RSL-1.0)**. See the [LICENSE](LICENSE) file for full details.
+**Candlelit** is licensed under the **Responsive Source License v1.0 (RSL-1.0)**. See the [LICENSE](LICENSE.md) file for full details.
 
 Feel free to include this mod in your modpack as long as you download it from our official sources.
